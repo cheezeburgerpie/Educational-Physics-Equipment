@@ -4,6 +4,7 @@
 #include <BLEUtils.h>
 #include <BLE2902.h>
 #include <math.h>
+#include <Preferences.h>
 
 #define PIN_A 25
 #define PIN_B 26
@@ -15,6 +16,10 @@
 #define SERVICE_UUID            "6e400001-b5a3-f393-e0a9-e50e24dcca9e"
 #define NOTIFY_CHARACTERISTIC   "6e400002-b5a3-f393-e0a9-e50e24dcca9e"
 #define COMMAND_CHARACTERISTIC  "6e400003-b5a3-f393-e0a9-e50e24dcca9e"
+
+// device naming
+Preferences prefs;
+char devName[24];
 
 // encoder globals
 // encoderCount and old_AB are written by the ISR and read from loop() and the
@@ -144,6 +149,20 @@ void handleCommand(String cmd) {
     streamingEnabled = false;
     Serial.println("# STOP");
   }
+  else if (cmd.startsWith("NAME ")) {
+    String n = cmd.substring(5);
+    n.trim();
+    if (n.length() == 0 || n.length() > 20) {
+      Serial.println("# name must be 1-20 characters");
+    } else {
+      prefs.begin("sensor", false);
+      prefs.putString("name", n);
+      prefs.end();
+      Serial.println("# name saved: " + n + " - restarting");
+      delay(200);
+      ESP.restart();
+    }
+  }
   else if (cmd.length() > 0) {
     Serial.print("# unknown command: ");
     Serial.println(cmd);
@@ -182,7 +201,17 @@ void setup() {
   delay(100);
 
   Serial.println("# initializing BLE");
-  BLEDevice::init("ESP32 Rotary Motion Sensor V3");
+
+  // Read the boards label from flash. Each unit
+  // only needs naming once with the NAME command.
+  prefs.begin("sensor", true);            // true = read-only
+  String stored = prefs.getString("name", "RS-?");
+  prefs.end();
+  stored.toCharArray(devName, sizeof(devName));
+
+  BLEDevice::init(devName);
+  Serial.print("# device name: ");
+  Serial.println(devName);
 
   // The JSON payload is ~55 bytes. The default 23 byte MTU leaves room for
   // only 20 which would truncate every notification
