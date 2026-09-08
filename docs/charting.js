@@ -445,10 +445,6 @@ document.addEventListener("DOMContentLoaded", () => {
                 const count = parseInt(countStr || "0", 10);
                 if (!isNaN(time) && !isNaN(position) && !isNaN(velocity)) {
                     allData.push({ time, position, velocity, count });
-
-        // A shaded span refers to fixed indices so drop it once new points arrives
-        if (chartAngle.data.datasets[1].data.length) clearAreaShading(chartAngle);
-        if (chartVelocity.data.datasets[1].data.length) clearAreaShading(chartVelocity);
                 }
             });
             allData.sort((a,b) => a.time - b.time);
@@ -481,13 +477,16 @@ document.addEventListener("DOMContentLoaded", () => {
             alert("No data to save.");
             return;
         }
-        const csv = "time,position,velocity,count\n" +
+        // Header uses the axis labels 
+        const csv = `time_s,${POSITION_LABEL},${VELOCITY_LABEL},count\n` +
             allData.map(d => `${d.time.toFixed(3)},${d.position.toFixed(3)},${d.velocity.toFixed(3)},${d.count}`).join("\n");
         const blob = new Blob([csv], { type: "text/csv" });
         const url = URL.createObjectURL(blob);
         const a = document.createElement("a");
         a.href = url;
-        a.download = "sensor_data.csv";
+        const stamp = new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-");
+        const sensor = window.currentSensor || "sensor";
+        a.download = `${sensor}_${stamp}.csv`;
         a.click();
         URL.revokeObjectURL(url);
     }
