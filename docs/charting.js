@@ -66,6 +66,30 @@ document.addEventListener("DOMContentLoaded", () => {
         Chart.register(window['chartjs-plugin-annotation']);
     }
 
+    function applyChartTheme() {
+        const dark = document.documentElement.getAttribute('data-theme') === 'dark';
+        const textColor = dark ? '#e8e8e8' : '#333333';
+        const gridColor = dark ? 'rgba(255,255,255,0.16)' : 'rgba(0,0,0,0.10)';
+        const borderColor = dark ? 'rgba(255,255,255,0.35)' : 'rgba(0,0,0,0.20)';
+
+        Chart.defaults.color = textColor;
+
+        [chartAngle, chartVelocity].forEach(chart => {
+            if (!chart) return;
+            ['x', 'y'].forEach(axis => {
+                const scale = chart.options.scales[axis];
+                scale.ticks = { ...scale.ticks, color: textColor };
+                scale.grid  = { ...scale.grid, color: gridColor, borderColor: borderColor };
+                if (scale.title) scale.title.color = textColor;
+            });
+            chart.options.plugins.legend.labels = {
+                ...chart.options.plugins.legend.labels,
+                color: textColor
+            };
+            chart.update('none');
+        });
+    }
+
     // Create charts
     const chartAngle = new Chart(ctxAngle, {
         type: 'line',
@@ -172,6 +196,13 @@ document.addEventListener("DOMContentLoaded", () => {
                 updateCalculationResult(calculationResultVelocityDiv, selectedPointsVelocity, chartVelocity, VELOCITY_LABEL);
             },
         }
+    });
+
+    // update the chart colours depending on the theme
+    applyChartTheme();
+    new MutationObserver(applyChartTheme).observe(document.documentElement, {
+        attributes: true,
+        attributeFilter: ['data-theme']
     });
 
     // Function to update labels based on sensor
@@ -370,8 +401,9 @@ document.addEventListener("DOMContentLoaded", () => {
         const y2 = chartAngle.data.datasets[0].data[i2];
         const delta = y2 - y1;
         const dt = parseFloat(chartAngle.data.labels[i2]) - parseFloat(chartAngle.data.labels[i1]);
-        let msg = `Δ = ${delta.toFixed(3)} ${POSITION_LABEL.split('(')[0].trim()}`;
-        if (dt > 0) msg += `  (avg rate: ${(delta/dt).toFixed(3)} /s)`;
+        const unit = (POSITION_LABEL.match(/\(([^)]+)\)/) || [, ""])[1];
+        let msg = `Δ = ${delta.toFixed(3)} ${unit}   Δt = ${dt.toFixed(3)} s`;
+        if (dt > 0) msg += `   (avg rate: ${(delta / dt).toFixed(3)} ${unit}/s)`;
         calculationResultAngleDiv.textContent = msg;
     }
 
@@ -385,8 +417,9 @@ document.addEventListener("DOMContentLoaded", () => {
         const y2 = chartVelocity.data.datasets[0].data[i2];
         const delta = y2 - y1;
         const dt = parseFloat(chartVelocity.data.labels[i2]) - parseFloat(chartVelocity.data.labels[i1]);
-        let msg = `Δ = ${delta.toFixed(3)} ${VELOCITY_LABEL.split('(')[0].trim()}`;
-        if (dt > 0) msg += `  (avg accel: ${(delta/dt).toFixed(3)} /s²)`;
+        const unit = (VELOCITY_LABEL.match(/\(([^)]+)\)/) || [, ""])[1];
+        let msg = `Δ = ${delta.toFixed(3)} ${unit}   Δt = ${dt.toFixed(3)} s`;
+        if (dt > 0) msg += `   (avg accel: ${(delta / dt).toFixed(3)} ${unit.replace("/s", "")}/s²)`;
         calculationResultVelocityDiv.textContent = msg;
     }
 
